@@ -3,41 +3,63 @@ package com.fintrack.backend.service;
 import com.fintrack.backend.dto.TransactionRequestDTO;
 import com.fintrack.backend.dto.TransactionResponseDTO;
 import com.fintrack.backend.model.Transaction;
+import com.fintrack.backend.model.User;
 import com.fintrack.backend.repository.TransactionRepository;
+import com.fintrack.backend.repository.UserRepository;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
 public class TransactionService {
     private final TransactionRepository transactionRepository;
+    private final UserRepository userRepository;
 
-    public TransactionService (TransactionRepository transactionRepository){
+    public TransactionService (TransactionRepository transactionRepository, UserRepository userRepository){
         this.transactionRepository = transactionRepository;
+        this.userRepository = userRepository;
+    }
+
+    private User getLoggedInUser() {
+        String email = Objects.requireNonNull(SecurityContextHolder.getContext()
+                .getAuthentication()).getName();
+
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
     public TransactionResponseDTO addTransaction(TransactionRequestDTO dto){
-
+        User user = getLoggedInUser();
         Transaction transaction = mapToEntity(dto);
+        transaction.setUser(user);
         return mapToDTO(transactionRepository.save(transaction));
-
     }
 
     public List<TransactionResponseDTO> getAllTransactions(){
-        return transactionRepository.findAll()
+        User user = getLoggedInUser();
+        return transactionRepository.findByUserId(user.getId())
                 .stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
 
-    public void deleteTransaction(Long id){
-        transactionRepository.deleteById(id);
+    public void deleteTransactionById(Long id){
+        User user = getLoggedInUser();
+        Transaction existingTransaction = transactionRepository.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new NoSuchElementException("Transaction not found or not yours"));
+
+        transactionRepository.delete(existingTransaction);
     }
 
     public TransactionResponseDTO updateTransactionById(Long id, TransactionRequestDTO dto) {
-        Transaction existingTransaction = transactionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Transaction not found"));
+        User user = getLoggedInUser();
+
+        Transaction existingTransaction = transactionRepository.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new NoSuchElementException("Transaction not found or not yours"));
 
         existingTransaction.setAmount(dto.getAmount());
         existingTransaction.setDate(dto.getDate());
@@ -67,6 +89,8 @@ public class TransactionService {
         dto.setType(t.getType());
         dto.setCategory(t.getCategory());
         dto.setDate(t.getDate());
+        dto.setId(t.getId());
+        dto.setUser(t.getUser());
         return dto;
     }
 }

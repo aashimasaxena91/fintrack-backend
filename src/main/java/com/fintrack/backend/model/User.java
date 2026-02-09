@@ -3,6 +3,8 @@ package com.fintrack.backend.model;
 import jakarta.persistence.*;
 import lombok.Data;
 
+import java.util.List;
+
 @Entity
 @Table(name = "users")
 @Data
@@ -20,4 +22,7 @@ public class User {
     private String password;
 
     private String role = "USER"; //default role
+
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
+    private List<Transaction> transactions;
 }

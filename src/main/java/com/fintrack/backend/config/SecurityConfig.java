@@ -23,6 +23,11 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())   // disable CSRF for APIs
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html"
+                        ).permitAll()
                         .requestMatchers("/api/auth/**").permitAll() // login & register open
                         .anyRequest().authenticated()   // allow all requests
                 )
